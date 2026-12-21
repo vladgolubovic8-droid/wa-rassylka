@@ -39,7 +39,7 @@ cd "$APP" && PUPPETEER_SKIP_DOWNLOAD=1 npm install --omit=dev --silent >/dev/nul
 
 if [ ! -f "$DATA/.env" ]; then
   PASS="${PASSWORD:-$(tr -dc 'a-km-zA-HJ-NP-Z2-9' </dev/urandom | head -c 10)}"
-  printf 'PASSWORD=%s\nPORT=3000\nDATA_DIR=%s\nCHROME_PATH=/usr/bin/google-chrome-stable\nTZ=Europe/Moscow\n' "$PASS" "$DATA" > "$DATA/.env"
+  printf 'PASSWORD=%s\nPORT=3000\nDATA_DIR=%s\nCHROME_PATH=/usr/bin/google-chrome-stable\nTZ=%s\n' "$PASS" "$DATA" "${TZ_NAME:-Europe/Madrid}" > "$DATA/.env"
   chmod 600 "$DATA/.env"
 fi
 PASS=$(grep ^PASSWORD= "$DATA/.env" | cut -d= -f2-)

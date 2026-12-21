@@ -4,6 +4,8 @@ const XLSX = require('xlsx');
 function normalizePhone(raw) {
   let d = String(raw ?? '').replace(/\D/g, '');
   if (d.length === 11 && d.startsWith('8')) d = '7' + d.slice(1);
+  if (d.startsWith('00')) d = d.slice(2);                          // 0034... → 34...
+  if (d.length === 9 && /^[6789]/.test(d)) d = '34' + d;           // Испания без кода: 612345678 → 34612345678
   if (d.length === 10 && d.startsWith('9')) d = '7' + d;
   if (d.length === 10 && (d.startsWith('8') || d.startsWith('7'))) return null; // российский номер без одной цифры
   if (d.startsWith('7') && d.length !== 11) return null;
