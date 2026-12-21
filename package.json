@@ -1,0 +1,17 @@
+{
+  "name": "wa-platform",
+  "version": "1.0.0",
+  "description": "Платформа рассылки WhatsApp для ресторана",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "mock": "MOCK=1 PASSWORD=test node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "multer": "^1.4.5-lts.1",
+    "qrcode": "^1.5.4",
+    "whatsapp-web.js": "^1.26.0",
+    "xlsx": "^0.18.5"
+  }
+}

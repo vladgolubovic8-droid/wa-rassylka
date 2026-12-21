@@ -1,0 +1,10 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Вход — Рассылка</title><link rel="stylesheet" href="/style.css?v=1"></head>
+<body><div class="wrap" style="padding-top:18vh">
+<div class="card"><h1 style="margin:0 0 6px;font-size:22px">Рассылка WhatsApp</h1>
+<p class="muted" style="margin:0 0 14px">Введи пароль, который задал при установке</p>
+<div id="e" class="note err hide"></div>
+<form method="post" action="/login"><input type="password" name="password" placeholder="Пароль" autofocus required>
+<button class="btn" style="margin-top:10px">Войти</button></form></div></div>
+<script>const e=new URLSearchParams(location.search).get('e');if(e){const n=document.getElementById('e');n.classList.remove('hide');n.textContent=e==='wait'?'Слишком много попыток. Подожди 15 минут.':'Неверный пароль'}</script>
+</body></html>

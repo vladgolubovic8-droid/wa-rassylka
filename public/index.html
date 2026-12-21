@@ -1,0 +1,107 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f4f1ea"><title>Рассылка WhatsApp</title><link rel="stylesheet" href="/style.css?v=1"></head>
+<body><div class="wrap">
+<header><h1>Рассылка</h1><a href="/logout">Выйти</a></header>
+
+<!-- 1. WhatsApp -->
+<section class="card" id="waCard">
+  <h2><span><span class="step">1</span>WhatsApp</span><span id="waChip" class="chip"><span class="dot"></span><span>…</span></span></h2>
+  <div id="waStarting" class="muted">Запускаю WhatsApp, подожди 20–40 секунд…</div>
+  <div id="waLogin" class="hide">
+    <div id="pairForm">
+      <p style="margin:0 0 8px">Введи номер, с которого будет идти рассылка:</p>
+      <div class="row"><input type="tel" id="pairPhone" placeholder="+7 900 123-45-67" style="flex:2"><button class="btn small" id="pairBtn">Получить код</button></div>
+    </div>
+    <div id="pairBox" class="hide">
+      <div class="code" id="pairCode"></div>
+      <ol class="how">
+        <li>Скопируй код (нажми на него)</li>
+        <li>Открой <b>WhatsApp → Настройки → Связанные устройства</b></li>
+        <li><b>Привязать устройство</b> → внизу <b>«Привязать по номеру телефона»</b></li>
+        <li>Введи код. WhatsApp может сам прислать уведомление, тогда просто нажми на него</li>
+      </ol>
+      <p class="muted">Код меняется каждые 3 минуты, эта страница покажет новый.</p>
+    </div>
+    <details style="margin-top:10px"><summary class="muted">Есть второй телефон или компьютер? Войти по QR</summary><img id="qr" class="qr" alt="QR"></details>
+  </div>
+  <div id="waReady" class="hide">
+    <p style="margin:0 0 10px">Подключён номер <b id="waMe"></b></p>
+    <button class="btn ghost small" id="waOut">Отвязать номер</button>
+  </div>
+</section>
+
+<!-- 2. База -->
+<section class="card">
+  <h2><span><span class="step">2</span>База номеров</span><span class="chip" id="totalChip">0</span></h2>
+  <p class="muted" style="margin:0 0 10px">Excel или CSV. Бот сам найдёт колонку с телефонами и колонку с именами.</p>
+  <label class="btn ghost file">📂 Загрузить файл<input type="file" id="file" accept=".xlsx,.xls,.csv,.txt"></label>
+  <div id="fileRes"></div>
+</section>
+
+<!-- 3. Сообщение -->
+<section class="card">
+  <h2><span><span class="step">3</span>Сообщение</span></h2>
+  <textarea id="msg"></textarea>
+  <div class="row" style="margin-top:8px">
+    <button class="btn ghost small" id="insName">+ Имя гостя</button>
+    <label class="btn ghost small file">🖼 Картинка<input type="file" id="img" accept="image/jpeg,image/png,image/webp"></label>
+    <button class="btn small" id="saveMsg">Сохранить</button>
+  </div>
+  <p class="muted" style="margin:8px 0 0">На место <b>{name}</b> подставится имя гостя из базы. Если имени нет, обращение уберётся само.</p>
+  <div id="imgPrev" class="imgprev hide"><img id="imgThumb" alt=""><span class="muted">Картинка прикреплена</span><button class="btn warn small" id="imgDel">Убрать</button></div>
+  <div class="chat"><div class="muted" style="font-size:12px;margin-bottom:6px">Так увидит гость (Анна):</div><div class="bubble" id="preview"></div></div>
+</section>
+
+<!-- 4. Тест -->
+<section class="card">
+  <h2><span><span class="step">4</span>Проверка на себе</span></h2>
+  <p class="muted" style="margin:0 0 8px">Отправь сообщение на свой второй номер или номер коллеги и посмотри, как оно выглядит.</p>
+  <div class="row"><input type="tel" id="testPhone" placeholder="+7 900 …" style="flex:2"><button class="btn small" id="testBtn">Отправить тест</button></div>
+</section>
+
+<!-- 5. Рассылка -->
+<section class="card">
+  <h2><span><span class="step">5</span>Рассылка</span><span id="runChip" class="chip"><span class="dot"></span><span>Остановлена</span></span></h2>
+  <div class="big"><span id="sentN">0</span> <small>из <span id="totN">0</span> отправлено</small></div>
+  <div class="bar"><i id="barI" style="width:0"></i></div>
+  <div class="stats">
+    <div data-s="pending"><b id="cPending">0</b><span>в очереди</span></div>
+    <div data-s="failed"><b id="cFailed">0</b><span>ошибки</span></div>
+    <div data-s="no_wa"><b id="cNoWa">0</b><span>нет WA</span></div>
+    <div data-s="stop"><b id="cStop">0</b><span>отписались</span></div>
+  </div>
+  <div class="muted">Сегодня: <b id="today">0</b> из <b id="limit">0</b> · <span id="eta"></span></div>
+  <div id="waitNote" class="note hide"></div>
+  <div id="list" class="list hide"></div>
+  <div class="row" style="margin-top:12px"><button class="btn" id="startBtn">▶️ Запустить</button><button class="btn warn hide" id="pauseBtn">⏸ Пауза</button></div>
+  <button class="btn ghost hide" id="retryBtn" style="margin-top:8px">🔁 Повторить ошибки</button>
+</section>
+
+<!-- Настройки -->
+<section class="card">
+  <details><summary>⚙️ Защита от бана и время отправки</summary>
+    <div class="grid2">
+      <div><label class="f">Лимит в день</label><input type="number" id="sLimit" min="1" max="1000"></div>
+      <div></div>
+      <div><label class="f">Пауза от, сек</label><input type="number" id="sMin" min="5"></div>
+      <div><label class="f">Пауза до, сек</label><input type="number" id="sMax" min="5"></div>
+      <div><label class="f">Отправлять с, час</label><input type="number" id="sStart" min="0" max="23"></div>
+      <div><label class="f">до, час</label><input type="number" id="sEnd" min="1" max="24"></div>
+    </div>
+    <p class="muted">Для своих гостей безопасно: 150–200 в день, пауза 15–35 сек. Новому номеру не больше 50 в день. Каждые 25 сообщений бот сам делает перерыв на 5 минут.</p>
+    <button class="btn small" id="saveSet">Сохранить</button>
+  </details>
+</section>
+
+<section class="card">
+  <details><summary>🆕 Новая рассылка</summary>
+    <p class="muted">Сбросить статусы и разослать новое сообщение всей базе ещё раз. Отписавшиеся и номера без WhatsApp будут пропущены.</p>
+    <button class="btn warn small" id="resetBtn">Сбросить статусы</button>
+  </details>
+</section>
+
+<section class="card"><h2>Журнал</h2><ul class="log" id="log"></ul></section>
+</div>
+<div class="toast" id="toast"></div>
+<script src="/app.js?v=1"></script>
+</body></html>
