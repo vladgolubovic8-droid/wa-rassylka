@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Установка платформы рассылки на чистый сервер Ubuntu 22.04/24.04.
+# Установка платформы рассылки на чистый сервер: Ubuntu/Debian или AlmaLinux/Rocky 8–9.
 # Повторный запуск = обновление (база, текст и вход в WhatsApp сохраняются).
 set -euo pipefail
 REPO="${REPO:-vladgolubovic8-droid/wa-rassylka}"          # owner/name на GitHub
@@ -8,28 +8,47 @@ DATA=/var/lib/wa-platform
 export DEBIAN_FRONTEND=noninteractive
 
 [ "$(id -u)" = 0 ] || { echo "Запусти от root: sudo bash"; exit 1; }
+if command -v apt-get >/dev/null; then PM=apt
+elif command -v dnf >/dev/null; then PM=dnf
+else echo "❌ Неподдерживаемая система. Переустанови сервер на Ubuntu 24.04 в панели хостинга."; exit 1; fi
+[ "$(uname -m)" = x86_64 ] || { echo "❌ Нужен сервер x86_64 (Intel/AMD), а не ARM"; exit 1; }
+
 echo "==> 1/6 Системные пакеты"
-apt-get update -qq
-apt-get install -y -qq curl ca-certificates gnupg debian-keyring debian-archive-keyring apt-transport-https >/dev/null
+if [ $PM = apt ]; then
+  apt-get update -qq
+  apt-get install -y -qq curl ca-certificates gnupg tar debian-keyring debian-archive-keyring apt-transport-https >/dev/null
+else
+  dnf install -y -q curl ca-certificates tar procps-ng util-linux >/dev/null
+fi
 
 # Swap, если памяти мало (Chrome прожорлив)
 if [ "$(free -m | awk '/Mem:/{print $2}')" -lt 1900 ] && ! swapon --show | grep -q .; then
   echo "==> Добавляю swap 2 ГБ"
-  fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile >/dev/null && swapon /swapfile
+  (fallocate -l 2G /swapfile || dd if=/dev/zero of=/swapfile bs=1M count=2048 status=none) && chmod 600 /swapfile && mkswap /swapfile >/dev/null && swapon /swapfile
   echo '/swapfile none swap sw 0 0' >> /etc/fstab
 fi
 
 echo "==> 2/6 Node.js"
 if ! command -v node >/dev/null || [ "$(node -v | cut -d. -f1 | tr -d v)" -lt 20 ]; then
-  curl -fsSL https://deb.nodesource.com/setup_22.x | bash - >/dev/null
-  apt-get install -y -qq nodejs >/dev/null
+  if [ $PM = apt ]; then
+    curl -fsSL https://deb.nodesource.com/setup_22.x | bash - >/dev/null
+    apt-get install -y -qq nodejs >/dev/null
+  else
+    dnf module disable -y -q nodejs >/dev/null 2>&1 || true
+    curl -fsSL https://rpm.nodesource.com/setup_22.x | bash - >/dev/null
+    dnf install -y -q nodejs >/dev/null
+  fi
 fi
 
 echo "==> 3/6 Google Chrome"
 if ! command -v google-chrome-stable >/dev/null; then
-  curl -fsSL https://dl.google.com/linux/linux_signing_key.pub | gpg --dearmor -o /usr/share/keyrings/google-chrome.gpg
-  echo "deb [arch=amd64 signed-by=/usr/share/keyrings/google-chrome.gpg] http://dl.google.com/linux/chrome/deb/ stable main" > /etc/apt/sources.list.d/google-chrome.list
-  apt-get update -qq && apt-get install -y -qq google-chrome-stable >/dev/null
+  if [ $PM = apt ]; then
+    curl -fsSL https://dl.google.com/linux/linux_signing_key.pub | gpg --dearmor -o /usr/share/keyrings/google-chrome.gpg
+    echo "deb [arch=amd64 signed-by=/usr/share/keyrings/google-chrome.gpg] http://dl.google.com/linux/chrome/deb/ stable main" > /etc/apt/sources.list.d/google-chrome.list
+    apt-get update -qq && apt-get install -y -qq google-chrome-stable >/dev/null
+  else
+    dnf install -y -q https://dl.google.com/linux/direct/google-chrome-stable_current_x86_64.rpm >/dev/null
+  fi
 fi
 
 echo "==> 4/6 Платформа"
@@ -61,17 +80,26 @@ systemctl daemon-reload && systemctl enable --now wa-platform >/dev/null 2>&1 &&
 
 echo "==> 5/6 HTTPS (Caddy)"
 if ! command -v caddy >/dev/null; then
-  curl -fsSL 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
-  curl -fsSL 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' > /etc/apt/sources.list.d/caddy-stable.list
-  apt-get update -qq && apt-get install -y -qq caddy >/dev/null
+  if [ $PM = apt ]; then
+    curl -fsSL 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+    curl -fsSL 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' > /etc/apt/sources.list.d/caddy-stable.list
+    apt-get update -qq && apt-get install -y -qq caddy >/dev/null
+  else
+    dnf install -y -q 'dnf-command(copr)' >/dev/null
+    dnf copr enable -y -q @caddy/caddy >/dev/null
+    dnf install -y -q caddy >/dev/null
+  fi
 fi
+# SELinux: разрешить Caddy проксировать на localhost:3000
+command -v setsebool >/dev/null && setsebool -P httpd_can_network_connect 1 2>/dev/null || true
 IP=$(curl -fsS4 https://api.ipify.org || hostname -I | awk '{print $1}')
 DOMAIN="${DOMAIN:-$(echo "$IP" | tr . -).sslip.io}"
 printf '%s {\n  reverse_proxy localhost:3000\n}\n' "$DOMAIN" > /etc/caddy/Caddyfile
-systemctl restart caddy
+systemctl enable caddy >/dev/null 2>&1; systemctl restart caddy
 
 echo "==> 6/6 Firewall"
-if command -v ufw >/dev/null; then ufw allow 22/tcp >/dev/null; ufw allow 80/tcp >/dev/null; ufw allow 443/tcp >/dev/null; ufw --force enable >/dev/null; fi
+if command -v ufw >/dev/null; then ufw allow 22/tcp >/dev/null; ufw allow 80/tcp >/dev/null; ufw allow 443/tcp >/dev/null; ufw --force enable >/dev/null
+elif systemctl is-active -q firewalld 2>/dev/null; then firewall-cmd -q --permanent --add-service=http --add-service=https && firewall-cmd -q --reload; fi
 
 cat <<DONE
 
