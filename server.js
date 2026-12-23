@@ -101,12 +101,43 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
+function dateRange(list) {
+  let min = null, max = null;
+  for (const c of list) if (c.lastVisit) { if (!min || c.lastVisit < min) min = c.lastVisit; if (!max || c.lastVisit > max) max = c.lastVisit; }
+  return min ? { min, max } : null;
+}
+
+// Фильтр: {since:'YYYY-MM-DD'|null, minVisits:int, max:int|null}
+function cleanFilter(b = {}) {
+  const since = /^\d{4}-\d{2}-\d{2}$/.test(b.since || '') ? b.since : null;
+  const minVisits = Math.max(1, parseInt(b.minVisits, 10) || 1);
+  const max = parseInt(b.max, 10) > 0 ? parseInt(b.max, 10) : null;
+  return { since, minVisits, max };
+}
+function matchList(f) { // кто проходит фильтр (контакты уже отсортированы: свежие первыми)
+  const ok = S().contacts.filter((c) => (!f.since || (c.lastVisit && c.lastVisit >= f.since)) && (c.visits || 1) >= f.minVisits);
+  return f.max ? ok.slice(0, f.max) : ok;
+}
+function applyFilter(f) {
+  const keep = new Set(matchList(f).map((c) => c.phone));
+  let sel = 0;
+  S().contacts.forEach((c) => {
+    if (c.status !== 'pending' && c.status !== 'filtered') return; // отправленных не трогаем
+    c.status = keep.has(c.phone) ? 'pending' : 'filtered';
+    if (c.status === 'pending') sel++;
+  });
+  S().filter = f; store.save();
+  return sel;
+}
+
 app.get('/api/state', (req, res) => {
-  const s = S(), counts = { pending: 0, sent: 0, failed: 0, no_wa: 0, stop: 0 };
+  const s = S(), counts = { pending: 0, sent: 0, failed: 0, no_wa: 0, stop: 0, filtered: 0 };
   s.contacts.forEach((c) => counts[c.status]++);
   res.json({
     wa: { status: wa.status, qr: wa.qr, pairCode: wa.pairCode, me: wa.me },
-    counts, total: s.contacts.length, running: s.running, waitReason,
+    counts, total: s.contacts.length - counts.filtered, all: s.contacts.length, running: s.running, waitReason,
+    hasDates: s.contacts.some((c) => c.lastVisit), filter: s.filter || null,
+    dateRange: dateRange(s.contacts), maxVisits: s.contacts.reduce((m, c) => Math.max(m, c.visits || 1), 1),
     today: store.dailyCount(), settings: s.settings, message: s.message, image: !!s.image,
     log: s.log.slice(0, 60),
   });
@@ -126,11 +157,32 @@ app.post('/api/contacts', upload.single('file'), (req, res) => {
   const old = new Map(S().contacts.map((c) => [c.phone, c]));
   S().contacts = parsed.contacts.map((c) => {
     const o = old.get(c.phone);
-    return o && o.status !== 'pending' ? { ...c, status: o.status, at: o.at, error: o.error } : { ...c, status: 'pending' };
+    return o && !['pending', 'filtered'].includes(o.status) ? { ...c, status: o.status, at: o.at, error: o.error } : { ...c, status: 'pending' };
   });
-  store.log(`📂 Загружено ${parsed.contacts.length} номеров${parsed.bad.length ? `, пропущено некорректных: ${parsed.bad.length}` : ''}`);
+  S().filter = null;
+  const multi = parsed.contacts.filter((c) => c.visits > 1).length;
+  store.log(`📂 Загружено ${parsed.contacts.length} гостей${parsed.hasDates ? ` (даты визитов: колонка «${parsed.dateColumn}»)` : ''}${parsed.bad.length ? `, пропущено некорректных: ${parsed.bad.length}` : ''}`);
   store.save();
-  res.json({ ok: true, count: parsed.contacts.length, bad: parsed.bad.slice(0, 20), badCount: parsed.bad.length, sample: parsed.contacts.slice(0, 5) });
+  res.json({ ok: true, count: parsed.contacts.length, hasDates: parsed.hasDates, dateColumn: parsed.dateColumn, multi, bad: parsed.bad.slice(0, 20), badCount: parsed.bad.length, sample: parsed.contacts.slice(0, 5) });
+});
+
+app.post('/api/filter/preview', (req, res) => {
+  const f = cleanFilter(req.body);
+  const list = matchList(f);
+  const done = list.filter((c) => !['pending', 'filtered'].includes(c.status)).length;
+  res.json({ count: list.length, toSend: list.length - done, days: Math.ceil((list.length - done) / S().settings.dailyLimit) });
+});
+app.post('/api/filter', (req, res) => {
+  if (S().running) return res.status(400).json({ error: 'Сначала поставь рассылку на паузу' });
+  const f = cleanFilter(req.body);
+  const n = applyFilter(f);
+  store.log(`🔎 Фильтр: ${f.since ? 'визит с ' + f.since.split('-').reverse().join('.') : 'все даты'}${f.minVisits > 1 ? ', от ' + f.minVisits + ' визитов' : ''}${f.max ? ', не больше ' + f.max : ''} → в очереди ${n}`);
+  res.json({ ok: true, selected: n });
+});
+app.post('/api/filter/clear', (req, res) => {
+  if (S().running) return res.status(400).json({ error: 'Сначала поставь рассылку на паузу' });
+  S().contacts.forEach((c) => { if (c.status === 'filtered') c.status = 'pending'; });
+  S().filter = null; store.log('🔎 Фильтр снят: в очереди вся база'); store.save(); res.json({ ok: true });
 });
 
 app.post('/api/message', (req, res) => {
@@ -185,6 +237,7 @@ app.post('/api/retry', (req, res) => {
 app.post('/api/reset', (req, res) => {
   if (S().running) return res.status(400).json({ error: 'Сначала пауза' });
   S().contacts.forEach((c) => { if (c.status !== 'stop' && c.status !== 'no_wa') { c.status = 'pending'; c.error = null; } });
+  if (S().filter) applyFilter(S().filter);
   store.log('🆕 Новая рассылка: статусы сброшены (отписавшиеся и номера без WhatsApp пропускаются)'); store.save(); res.json({ ok: true });
 });
 app.post('/api/pair', async (req, res) => {

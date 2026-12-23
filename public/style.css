@@ -47,3 +47,6 @@ details summary{cursor:pointer;font-weight:600;list-style:none}details summary::
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1d2420;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:.3s;pointer-events:none;max-width:90%}
 .toast.on{opacity:1}
 .hide{display:none!important}
+.seg{display:flex;gap:6px;flex-wrap:wrap}.seg button{flex:1;border:1px solid var(--line);background:#fcfbf8;border-radius:10px;padding:10px 6px;font:600 14px inherit;font-family:inherit;color:var(--ink);cursor:pointer}
+.seg button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+input[type=date]{width:100%;border:1px solid var(--line);border-radius:12px;padding:11px;font:16px inherit;font-family:inherit;background:#fcfbf8;color:var(--ink);min-height:46px}

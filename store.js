@@ -12,6 +12,7 @@ const defaults = {
   image: null,
   settings: { dailyLimit: 200, minDelay: 15, maxDelay: 35, startHour: 10, endHour: 21, pauseEvery: 25, longPauseMin: 5 },
   running: false,
+  filter: null,
   daily: { date: '', count: 0 },
   log: [],
 };

@@ -36,6 +36,25 @@
   <p class="muted" style="margin:0 0 10px">Excel или CSV. Бот сам найдёт колонку с телефонами и колонку с именами.</p>
   <label class="btn ghost file">📂 Загрузить файл<input type="file" id="file" accept=".xlsx,.xls,.csv,.txt"></label>
   <div id="fileRes"></div>
+  <div id="baseInfo" class="muted hide" style="margin-top:10px"></div>
+
+  <div id="filterBox" class="hide" style="margin-top:14px;border-top:1px solid var(--line);padding-top:14px">
+    <div style="font-weight:600;margin-bottom:4px">🔎 Кому отправлять</div>
+    <div class="muted" id="fRange"></div>
+    <label class="f">Были в ресторане за последние</label>
+    <div class="seg" id="fQuick">
+      <button data-m="3">3 мес</button><button data-m="6">6 мес</button><button data-m="12">12 мес</button><button data-m="0">Все</button>
+    </div>
+    <div class="grid2">
+      <div><label class="f">или с даты</label><input type="date" id="fSince"></div>
+      <div id="fVisitsWrap"><label class="f">Минимум визитов</label><input type="number" id="fVisits" min="1" value="1"></div>
+      <div><label class="f">Не больше, человек</label><input type="number" id="fMax" min="1" placeholder="без ограничения"></div>
+      <div style="display:flex;align-items:flex-end"><button class="btn ghost small" id="fMaxAuto" style="width:100%">До 31.12</button></div>
+    </div>
+    <div class="note ok" id="fPreview" style="margin-top:12px">…</div>
+    <div class="row"><button class="btn" id="fApply">Применить фильтр</button><button class="btn ghost hide" id="fClear">Снять</button></div>
+    <p class="muted" style="margin:8px 0 0">Если ограничить число, бот возьмёт самых свежих и частых гостей. Рассылка всегда идёт от недавних к давним.</p>
+  </div>
 </section>
 
 <!-- 3. Сообщение -->
