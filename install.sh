@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Установка платформы рассылки на чистый сервер: Ubuntu/Debian или AlmaLinux/Rocky 8–9.
 # Повторный запуск = обновление (база, текст и вход в WhatsApp сохраняются).
-set -euo pipefail
+set -Eeuo pipefail
+trap 'echo; echo "❌ Ошибка на строке $LINENO: $BASH_COMMAND"; echo "Сделай скриншот и пришли его."' ERR
 REPO="${REPO:-vladgolubovic8-droid/wa-rassylka}"          # owner/name на GitHub
 APP=/opt/wa-platform
 DATA=/var/lib/wa-platform
@@ -22,7 +23,7 @@ else
 fi
 
 # Swap, если памяти мало (Chrome прожорлив)
-if [ "$(free -m | awk '/Mem:/{print $2}')" -lt 1900 ] && ! swapon --show | grep -q .; then
+if [ "$(free -m | awk '/Mem:/{print $2}')" -lt 1900 ] && [ -z "$(swapon --show 2>/dev/null)" ]; then
   echo "==> Добавляю swap 2 ГБ"
   (fallocate -l 2G /swapfile || dd if=/dev/zero of=/swapfile bs=1M count=2048 status=none) && chmod 600 /swapfile && mkswap /swapfile >/dev/null && swapon /swapfile
   echo '/swapfile none swap sw 0 0' >> /etc/fstab
@@ -57,7 +58,8 @@ curl -fsSL "https://codeload.github.com/$REPO/tar.gz/refs/heads/main" | tar xz -
 cd "$APP" && PUPPETEER_SKIP_DOWNLOAD=1 npm install --omit=dev --silent >/dev/null
 
 if [ ! -f "$DATA/.env" ]; then
-  PASS="${PASSWORD:-$(tr -dc 'a-km-zA-HJ-NP-Z2-9' </dev/urandom | head -c 10)}"
+  PASS="${PASSWORD:-}"
+  [ -n "$PASS" ] || PASS=$(set +o pipefail; tr -dc 'a-km-zA-HJ-NP-Z2-9' </dev/urandom 2>/dev/null | head -c 10)
   printf 'PASSWORD=%s\nPORT=3000\nDATA_DIR=%s\nCHROME_PATH=/usr/bin/google-chrome-stable\nTZ=%s\n' "$PASS" "$DATA" "${TZ_NAME:-Europe/Madrid}" > "$DATA/.env"
   chmod 600 "$DATA/.env"
 fi
