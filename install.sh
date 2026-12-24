@@ -96,7 +96,8 @@ fi
 command -v setsebool >/dev/null && setsebool -P httpd_can_network_connect 1 2>/dev/null || true
 IP=$(curl -fsS4 https://api.ipify.org || hostname -I | awk '{print $1}')
 DOMAIN="${DOMAIN:-$(echo "$IP" | tr . -).sslip.io}"
-printf '%s {\n  reverse_proxy localhost:3000\n}\n' "$DOMAIN" > /etc/caddy/Caddyfile
+mkdir -p /etc/caddy/conf.d
+printf '%s {\n  reverse_proxy localhost:3000\n}\nimport /etc/caddy/conf.d/*.caddy\n' "$DOMAIN" > /etc/caddy/Caddyfile
 systemctl enable caddy >/dev/null 2>&1; systemctl restart caddy
 
 echo "==> 6/6 Firewall"
