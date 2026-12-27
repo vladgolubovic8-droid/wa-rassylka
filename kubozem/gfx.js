@@ -55,7 +55,7 @@ function env(P,E){const u=P.u;gl.uniform3fv(u.uTop,E.top);gl.uniform3fv(u.uHor,E
 const mix3=(a,b,t)=>a.map((v,i)=>lerp(v,b[i],t));
 function skyEnv(time){const a=time*Math.PI*2,s=[Math.cos(a),Math.sin(a),.22],l=Math.hypot(...s),y=s[1]/l,day=sst(-.12,.22,y),set=Math.max(0,1-Math.abs(y+.02)/.3)**1.4;
  return{sun:s.map(v=>v/l),day,dl:day,top:mix3([.012,.02,.065],[.2,.47,.88],day),hor:mix3(mix3([.035,.055,.13],[.66,.83,.97],day),[.93,.53,.35],set*.75),glow:[1*set,.42*set,.14*set]}}
-let RW=1,RH=1;function resize(scale){const w=innerWidth,h=innerHeight;RW=Math.max(1,w*scale|0);RH=Math.max(1,h*scale|0);if(cv.width!==RW||cv.height!==RH){cv.width=RW;cv.height=RH}}
+let RW=1,RH=1;function resize(scale){const w=innerWidth,h=innerHeight;RW=Math.max(1,w*scale|0);RH=Math.max(1,h*scale|0);if(cv.width!==RW||cv.height!==RH){cv.width=RW;cv.height=RH}if(resize.h!==h){resize.h=h;document.documentElement.style.setProperty('--vh',h+'px')}}
 function render(S){const{cam,yaw,pitch,fov,E,vd}=S,as=RW/RH,f=as<1?fov*lerp(1.18,1,as):fov,pr=M4.p(f,as,.06,vd*16+60),V=mul(M4.x(-pitch),M4.y(-yaw)),vp=mul(pr,V);
  gl.viewport(0,0,RW,RH);gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.enable(gl.CULL_FACE);gl.clear(gl.DEPTH_BUFFER_BIT);
  const tr=(x,y,z)=>[V[0]*x+V[1]*y+V[2]*z,V[4]*x+V[5]*y+V[6]*z,V[8]*x+V[9]*y+V[10]*z];
