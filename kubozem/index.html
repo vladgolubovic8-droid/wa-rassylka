@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Кубоземье</title>
+<meta name="claude:search" content="Трёхмерная воксельная песочница про выживание в мире из кубов. Игрок добывает блоки, строит, крафтит инструменты, выращивает пшеницу, спускается в пещеры и отбивается от монстров ночью. Есть творческий режим с полётом. Яркая пиксельная графика, сенсорное управление для телефона, мышь и клавиатура. Игра в духе Minecraft, sandbox, survival, craft.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Russo+One&family=Rubik:wght@400;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="red"></div>
+<div id="hud">
+  <div id="cross"></div><div id="ring" hidden></div>
+  <div id="goal"></div><button id="pau" aria-label="Пауза"><span></span></button>
+  <div id="bot"><div id="tip"></div>
+    <div id="stats"><div><div id="ar" class="ic"></div><div id="hp" class="ic"></div></div><div><div id="ai" class="ic"></div><div id="fd" class="ic"></div></div></div>
+    <div id="bar"></div></div>
+  <div id="stick"><div id="knob"></div></div>
+  <button id="jump" aria-label="Прыжок"><svg viewBox="0 0 24 24"><path d="M4 15l8-8 8 8"/></svg></button>
+  <button id="snk" aria-label="Красться, в полёте вниз"><svg viewBox="0 0 24 24"><path d="M4 9l8 8 8-8"/></svg></button>
+</div>
+<div id="ui" hidden></div><div id="cur" hidden></div>
+<div id="menu"><div id="mc"><h1>Кубоземье</h1></div></div>
+<div id="load" hidden><p>Строю мир</p><div><i id="ldb"></i></div></div>
+<div id="fade"></div>
+<script src="data.js"></script><script src="world.js"></script><script src="gfx.js"></script><script src="mobs.js"></script><script src="ui.js"></script><script src="main.js"></script>
+</body>
+</html>
