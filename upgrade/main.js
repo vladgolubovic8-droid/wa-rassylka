@@ -1,4 +1,5 @@
 // Экран: панели, касания, сохранение, главный цикл.
+import * as MU from './music.js';
 import * as C from './core.js';
 import * as W from './scene.js';
 import { build as town, spots } from './town.js';
@@ -9,6 +10,8 @@ import { EXC } from './duel.js';
 import * as GM from './games.js';
 import { ic } from './icons.js';
 const $ = i => document.getElementById(i), fmt = C.fmt, now = () => Date.now() / 1000, esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt() + ';');
+// ресурсы без конца: поставь false, и игра снова считает деньги. Прогресс до включения лежит в upgrade-before
+const RICH = true, rich = () => { S.money = 1e60; S.gems = 99999; S.en = Math.max(S.en, C.enMax(S)); if (S.fund) S.fund.m = 1e45 };
 const KEY = 'upgrade-me', html = document.documentElement;
 // примерка: вещь надета только на время просмотра
 let tryW = null; const worn = () => tryW ? { ...S, wear: { ...S.wear, [tryW.s]: tryW.id } } : S, sync = show => { W.sync(worn(), C.SKILLS, show); if (tab === 'me') ST.fit(worn()) };
@@ -21,6 +24,7 @@ const good = s => s && s.v === 1 && s.lv && Number.isFinite(s.money);
 const heal = s => { const f = C.fresh(), o = { ...f, ...s }; o.lv = { ...f.lv, ...s.lv }; o.st = { ...f.st, ...s.st }; o.look = { ...f.look, ...s.look }; o.hab = { ...s.hab }; if (s.fund) o.fund = { ...s.fund }; return o };
 function load() { for (const k of [KEY, KEY + '-2']) try { const s = JSON.parse(localStorage.getItem(k)); if (good(s)) return heal(s) } catch (e) { } return null }
 let S = load() || C.fresh(), isNew = !S.born, dead = false, saveOk = true, bk = 0;
+if (RICH && S.born) try { if (!localStorage.getItem('upgrade-before')) localStorage.setItem('upgrade-before', localStorage.getItem(KEY)) } catch (e) { }
 function save() { if (dead || !S.born) return; S.last = now(); const j = JSON.stringify(S); try { localStorage.setItem(KEY, j); if (now() - bk > 60) { bk = now(); localStorage.setItem(KEY + '-2', j) } saveOk = true } catch (e) { saveOk = false } }
 const pack = () => { save(); return btoa(unescape(encodeURIComponent(JSON.stringify(S)))) };
 const unpack = t => { try { const s = JSON.parse(decodeURIComponent(escape(atob(t.replace(/\s/g, ''))))); return good(s) ? heal(s) : null } catch (e) { return null } };
@@ -283,10 +287,18 @@ function hud() {
 $('who').onclick = () => show('me'); $('gm').onclick = lavka; $('en').onclick = lavka;
 $('boost').onclick = () => { const t = now(); if (S.boostTo > t) return toast('Доход уже удвоен'); if (S.boostCd > t) return toast(`Снова бесплатно через ${C.dur(S.boostCd - t)}`); S.boostTo = t + 1800; S.boostCd = t + 4 * 3600; snd('mark'); W.yay(); toast('Доход ×2 на 30 минут'); save(); hud() };
 $('q').onclick = () => { const i = +$('q').dataset.i, q = S.q[i]; if (!q) return; const g = C.claimQ(S, i); if (g) { snd('gem'); fly('+' + g + ' ' + ic('gem'), innerWidth / 2, innerHeight - 160); save(); return hud() } if (q.k === 'lvl') show('sk', q.s); else if (q.k === 'home') show('mv'); else if (q.k === 'hab') show('hb'); else if (q.k === 'fb' || q.k === 'fev') show('fd'); else if (q.k === 'biz') openMap(); else if (q.k === 'duel') duelStart(); else if (q.k === 'race') raceStart(); else if (q.k === 'show') showStart(); else if (q.k === 'buy') show('sk'); else if (q.k === 'idea') toast('Идея появится над головой персонажа, нажми на неё'); else if (q.k === 'deal') { if (S.lv.trade) show('sk', 'trade'); else show('sk') } else show('sk', 'body') };
+// музыка: свои треки или встроенный бит
+function musicUI(bad) {
+  const m = $('mu'); if (!m) return; const s = MU.info();
+  m.innerHTML = `<h3>Музыка</h3><div class="ans" style="grid-template-columns:1fr 1fr"><button class="btn in" id="mt">${s.on ? 'Выключить' : 'Включить'}</button><label class="btn w" for="mf" style="margin:0">Добавить треки</label></div><input type="file" id="mf" accept="audio/*,.mp3,.m4a,.wav" multiple hidden><input type="range" id="mv" min="0" max="1" step=".05" value="${s.v}" aria-label="Громкость музыки" style="width:100%;height:44px;accent-color:#d9267d"><p class="soft">${bad ? 'Этот файл не играет. Возьми обычный MP3 или M4A без защиты.' : MU.list.length ? 'Треки лежат только на этом телефоне.' : 'Сейчас играет встроенный бит. Добавь свои MP3 или M4A, и играть будут они.'}</p>${MU.list.map(t => `<div style="display:flex;gap:8px;margin-top:8px"><button class="btn ${s.on && t.id === s.now ? 'in' : 'wh'}" data-mp="${t.id}" style="flex:1;min-width:0;justify-content:flex-start"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.n)}</span></button><button class="btn wh" data-md="${t.id}" aria-label="Удалить ${esc(t.n)}">${ic('x')}</button></div>`).join('')}`;
+  $('mt').onclick = MU.toggle; $('mv').oninput = e => MU.vol(+e.target.value); $('mf').onchange = async e => { const r = await MU.add([...e.target.files]); toast(!r.n ? 'Нужен звуковой файл: MP3 или M4A' : r.mem ? 'Играет, но браузер не сохранил трек' : `Добавлено треков: ${r.n}`); musicUI() };
+  m.querySelectorAll('[data-mp]').forEach(b => b.onclick = () => { if (!MU.info().on) MU.toggle(); MU.play(+b.dataset.mp) }); m.querySelectorAll('[data-md]').forEach(b => b.onclick = () => MU.del(+b.dataset.md));
+}
+MU.onChange(musicUI);
 $('gear').onclick = () => {
   const st = matchMedia('(display-mode:standalone)').matches || navigator.standalone, inA = self !== top || /claude/.test(location.hostname);
-  modal(`<h2>Настройки</h2><button class="btn wh w" id="sn">Звук: ${S.snd ? 'включён' : 'выключен'}</button>${st || inA ? '' : `<div><h3>На экран «Домой»</h3><p>iPhone: в Safari нажми «Поделиться», потом «На экран Домой». Android: в меню Chrome выбери «Установить приложение».</p></div>`}<div><h3>Перенести прогресс</h3><p class="soft">Скопируй код здесь и вставь в игре на другом телефоне или по другому адресу.</p></div><textarea id="cd" rows="3" placeholder="Вставь сюда код"></textarea><div class="ans" style="grid-template-columns:1fr 1fr"><button class="btn in" id="cp">Скопировать мой код</button><button class="btn in" id="ps">Загрузить код</button></div>${saveOk ? '' : '<p style="color:#c42a2a">Браузер не даёт сохранять прогресс. Проверь, что это не приватная вкладка.</p>'}<button class="btn wh w" id="rs">Начать заново</button><button class="btn w" id="ok">Готово</button>`);
-  on('ok', closeM); on('sn', () => { S.snd = !S.snd; $('sn').textContent = `Звук: ${S.snd ? 'включён' : 'выключен'}`; if (S.snd) snd('ok'); save() });
+  modal(`<h2>Настройки</h2><div id="mu"></div><button class="btn wh w" id="sn">Звук: ${S.snd ? 'включён' : 'выключен'}</button>${st || inA ? '' : `<div><h3>На экран «Домой»</h3><p>iPhone: в Safari нажми «Поделиться», потом «На экран Домой». Android: в меню Chrome выбери «Установить приложение».</p></div>`}<div><h3>Перенести прогресс</h3><p class="soft">Скопируй код здесь и вставь в игре на другом телефоне или по другому адресу.</p></div><textarea id="cd" rows="3" placeholder="Вставь сюда код"></textarea><div class="ans" style="grid-template-columns:1fr 1fr"><button class="btn in" id="cp">Скопировать мой код</button><button class="btn in" id="ps">Загрузить код</button></div>${saveOk ? '' : '<p style="color:#c42a2a">Браузер не даёт сохранять прогресс. Проверь, что это не приватная вкладка.</p>'}<button class="btn wh w" id="rs">Начать заново</button><button class="btn w" id="ok">Готово</button>`);
+  musicUI(); on('ok', closeM); on('sn', () => { S.snd = !S.snd; $('sn').textContent = `Звук: ${S.snd ? 'включён' : 'выключен'}`; if (S.snd) snd('ok'); save() });
   on('cp', async () => { const t = pack(); $('cd').value = t; try { await navigator.clipboard.writeText(t); toast('Код скопирован') } catch (e) { $('cd').select(); toast('Код в поле: выдели и скопируй') } });
   on('ps', () => { const s = unpack($('cd').value); if (!s) return toast('Код не подошёл. Скопируй его целиком'); modal(`<h2>Загрузить этот прогресс?</h2><p>${esc(s.name)}, ${C.clv(s)} уровень, ${C.HOMES[s.home]?.n.toLowerCase()}. Текущий прогресс здесь заменится.</p><button class="btn w" id="y">Загрузить</button><button class="btn wh w" id="n">Отмена</button>`); on('n', closeM); on('y', () => { S = s; save(); dead = true; location.reload() }) });
   on('rs', () => { modal(`<h2>Начать заново?</h2><p>Пропадёт всё: ${C.clv(S)} уровень, ${S.gems} кристаллов, ${C.HOMES[S.home].n.toLowerCase()}. Вернуть можно будет только по коду.</p><button class="btn in w" id="y">Стереть и начать</button><button class="btn wh w" id="n">Оставить</button>`); on('n', closeM); on('y', () => { dead = true; try { localStorage.removeItem(KEY); localStorage.removeItem(KEY + '-2') } catch (e) { } location.reload() }) });
@@ -316,7 +328,7 @@ C.fillQ(S); if (S.born) back(); else day(); sync(); hud(); layout(); if (isNew) 
 let lt = performance.now(), acc = 0, sv = 0, ht = 0;
 function loop(t) {
   requestAnimationFrame(loop); if (document.hidden) return; acc = t - lt; if (acc < 24) return; const dt = Math.min(1, acc / 1000); lt = t;
-  if (S.born) C.tick(S, dt, now()); W.frame(Math.min(.06, dt)); set($('cash').firstChild, '$' + fmt(S.money));
+  if (S.born) { C.tick(S, dt, now()); if (RICH) rich() } W.frame(Math.min(.06, dt)); set($('cash').firstChild, RICH ? '$ без конца' : '$' + fmt(S.money));
   if ((ht += dt) > .25) { ht = 0; hud(); draw() } if ((sv += dt) > 5) { sv = 0; save(); day() }
   if (mapC !== null) pin.forEach((p, i) => { const q = spots[p[0]], [x, y] = W.spot(...q); pins.children[i].style.transform = `translate(${(x - 22).toFixed(1)}px,${(y - 52).toFixed(1)}px)` });
   if (!tab && !playOn && mapC === null) C.SKILLS.forEach((s, i) => { if (!C.open(S, s)) return; const [x, y] = W.at(s.id), e = tags[i], w = e.offsetWidth; e.style.transform = `translate(${Math.max(4, Math.min(innerWidth - w - 4, x - w / 2)).toFixed(1)}px,${(y - 16).toFixed(1)}px)` });
