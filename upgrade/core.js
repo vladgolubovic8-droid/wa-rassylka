@@ -1,0 +1,194 @@
+// Правила и экономика игры. Без экрана: этот же файл гоняет симуляция баланса.
+export const SKILLS = [
+  { id: 'body', n: 'Тело', item: 'Тренажёр', act: 'Тренировка', ic: 'dumbbell', c: 5, i: .6, home: 0, col: '#ff6b4a', game: 'gym' },
+  { id: 'mind', n: 'Ум', item: 'Библиотека', act: 'Чтение', ic: 'book', c: 60, i: 2.5, home: 0, col: '#3d8bfd', game: 'quiz' },
+  { id: 'trade', n: 'Трейдинг', item: 'Рабочее место', act: 'Разбор графиков', ic: 'chart', c: 750, i: 22, home: 0, col: '#12a876', game: 'deal' },
+  { id: 'sleep', n: 'Сон', item: 'Кровать', act: 'Дневной сон', ic: 'moon', c: 1e4, i: 210, home: 1, col: '#6c63d9' },
+  { id: 'food', n: 'Питание', item: 'Кухня', act: 'Готовка', ic: 'pot', c: 1.4e5, i: 2.1e3, home: 1, col: '#f09a1a' },
+  { id: 'style', n: 'Стиль', item: 'Гардероб', act: 'Примерка', ic: 'shirt', c: 2e6, i: 2.2e4, home: 2, col: '#e0499a' },
+  { id: 'will', n: 'Воля', item: 'Место для медитации', act: 'Медитация', ic: 'flower', c: 3e7, i: 2.4e5, home: 2, col: '#1ba7b8' },
+  { id: 'net', n: 'Связи', item: 'Диван для гостей', act: 'Созвон', ic: 'users', c: 4.5e8, i: 2.6e6, home: 3, col: '#a3622c' }
+];
+export const SK = Object.fromEntries(SKILLS.map(s => [s.id, s]));
+const G = 1.15, MARKS = [10, 25, 50, 75, 100, 125, 150, 175, 200];
+const H = 3600, D = 24 * H;
+// cap: потолок навыков, t: сколько примерно копить на переезд отсюда
+export const HOMES = [
+  { n: 'Комната в общаге', cap: 25, t: 600 }, { n: 'Студия на окраине', cap: 50, t: 3600 },
+  { n: 'Своя однушка', cap: 75, t: 4 * H }, { n: 'Квартира в центре', cap: 100, t: 1.3 * D },
+  { n: 'Лофт', cap: 120, t: 6 * D }, { n: 'Таунхаус', cap: 140, t: 17 * D },
+  { n: 'Пентхаус', cap: 160, t: 32 * D }, { n: 'Вилла', cap: 180, t: 50 * D },
+  { n: 'Дом у океана', cap: 205, t: 70 * D }, { n: 'Свой остров', cap: 1e9, t: 0 }
+];
+export const HABITS = [
+  ...[['body', 'Зарядка с утра'], ['mind', '20 страниц в день'], ['trade', 'Журнал сделок'], ['sleep', 'Отбой до одиннадцати'], ['food', 'Готовлю сам'], ['style', 'Порядок в шкафу'], ['will', 'Холодный душ'], ['net', 'Одно знакомство в неделю']]
+    .map(([s, n]) => ({ id: 'h_' + s, n, s, max: 25, c: 10, g: 1.32, d: l => `${SK[s].n}: доход ×${(1 + .5 * l).toFixed(1)}` })),
+  { id: 'all', n: 'Планирование недели', max: 30, c: 20, g: 1.3, ic: 'calendar', d: l => `Весь доход +${l * 10}%` },
+  { id: 'off', n: 'Пассивный доход', max: 10, c: 15, g: 1.45, ic: 'clock', d: l => `Копится без тебя до ${4 + l * 2} ч` },
+  { id: 'en', n: 'Режим дня', max: 10, c: 15, g: 1.45, ic: 'zap', d: l => `Запас энергии ${10 + l * 2}` },
+  { id: 'ses', n: 'Фокус без телефона', max: 20, c: 15, g: 1.35, ic: 'target', d: l => `Награда за занятия +${l * 20}%` }
+];
+export const HB = Object.fromEntries(HABITS.map(h => [h.id, h]));
+export const FITS = [
+  { n: 'Домашний', c: 0, b: 0 }, { n: 'Спортивный', c: 40, b: 10 }, { n: 'Городской', c: 90, b: 15 }, { n: 'Уличный', c: 160, b: 20 },
+  { n: 'Деловой', c: 280, b: 30 }, { n: 'Трейдер с Уолл-стрит', c: 450, b: 40 }, { n: 'Белый костюм', c: 700, b: 55 }, { n: 'Чёрное золото', c: 1200, b: 80 }
+];
+export const RANKS = [[1, 'Новичок'], [8, 'В процессе'], [20, 'Собранный'], [40, 'Уверенный'], [70, 'Профи'], [110, 'Мастер'], [160, 'Наставник'], [220, 'Легенда'], [300, 'Лучшая версия себя']];
+
+export const fresh = () => ({
+  v: 1, name: '', look: { g: 0, skin: 1, hair: 0, hc: 0 }, money: 12, gems: 0, en: 10, enT: 0, home: 0, top: 0,
+  lv: Object.fromEntries(SKILLS.map((s, i) => [s.id, i ? 0 : 1])), hab: {}, own: [0], fit: 0, boostTo: 0, boostCd: 0,
+  st: { ses: 0, buy: 0, game: 0, perf: 0, idea: 0, deal: 0, dealOk: 0, hab: 0, real: 0, fb: 0, fev: 0 }, q: [], qn: 0, day: null, streak: 0, clv: 1,
+  real: [], fund: null, last: 0, snd: true, born: 0
+});
+export const marks = l => { let k = 0; for (const m of MARKS) if (l >= m) k++; return k + (l > 200 ? Math.floor((l - 200) / 25) : 0) };
+export const nextMark = l => MARKS.find(m => m > l) ?? 200 + (Math.floor((l - 200) / 25) + 1) * 25;
+export const sum = S => SKILLS.reduce((a, s) => a + S.lv[s.id], 0);
+export const clv = S => 1 + Math.floor(sum(S) / 5);
+export const rank = S => RANKS.filter(r => clv(S) >= r[0]).pop()[1];
+export const cap = S => HOMES[S.home].cap;
+export const open = (S, s) => S.home >= s.home;
+const hb = (S, id) => S.hab[id] || 0;
+export const raw = (s, l) => s.i * l * 2 ** marks(l);
+export const homeMul = S => 2 ** S.home * 2.5 ** S.top;
+export const fitMul = S => 1 + S.own.reduce((a, i) => a + FITS[i].b, 0) / 100;
+export const skillInc = (S, id, l = S.lv[id]) => raw(SK[id], l) * homeMul(S) * (1 + .5 * hb(S, 'h_' + id)) * (1 + .1 * hb(S, 'all')) * fitMul(S) * fundMul(S) * (1 + .01 * (clv(S) - 1));
+export const income = S => SKILLS.reduce((a, s) => a + (S.lv[s.id] ? skillInc(S, s.id) : 0), 0);
+export const boosted = (S, now) => S.boostTo > now ? 2 : 1;
+export const cost = (S, id, n = 1) => { const s = SK[id], l = S.lv[id]; return s.c * G ** l * (G ** n - 1) / (G - 1) };
+export const maxBuy = (S, id) => { const s = SK[id], l = S.lv[id]; const n = Math.floor(Math.log(S.money * (G - 1) / (s.c * G ** l) + 1) / Math.log(G) + 1e-9); return Math.max(0, Math.min(n, cap(S) - l)) };
+export function buy(S, id, n) {
+  n = Math.min(n, cap(S) - S.lv[id]); if (!open(S, SK[id]) || n < 1) return 0;
+  const c = cost(S, id, n); if (S.money < c) return 0;
+  const m = marks(S.lv[id]); S.money -= c; S.lv[id] += n; S.st.buy += n; day(S, 'buy', n);
+  const up = clv(S) - S.clv; if (up > 0) { S.clv = clv(S); S.gems += up * 3 }
+  return { n, mark: marks(S.lv[id]) > m, up: Math.max(0, up) };
+}
+export const offCap = S => (4 + 2 * hb(S, 'off')) * H;
+export const enMax = S => 10 + 2 * hb(S, 'en');
+export const sesMul = S => 1 + .2 * hb(S, 'ses');
+export const EN_T = 240;
+export function tick(S, dt, now) {
+  S.money += income(S) * boosted(S, now) * dt;
+  if (S.fund) fundTick(S, dt);
+  if (S.en < enMax(S)) { S.enT += dt; while (S.enT >= EN_T && S.en < enMax(S)) { S.enT -= EN_T; S.en++ } } else S.enT = 0;
+}
+// сколько накопилось, пока игра была закрыта
+export function away(S, now) {
+  const dt = Math.max(0, now - S.last); if (!S.last || dt < 1) return null;
+  const t = Math.min(dt, offCap(S)), b = Math.max(0, Math.min(t, S.boostTo - S.last)), m = income(S) * (t + b);
+  const fm = S.fund ? fundInc(S) * t : 0; if (S.fund) { S.fund.m += fm; fundEv(S, dt) }
+  S.money += m; S.enT += dt; const e = Math.floor(S.enT / EN_T); S.enT %= EN_T; S.en = Math.max(S.en, Math.min(enMax(S), S.en + e));
+  return { dt, t, m, fm, full: dt > offCap(S) };
+}
+export const homeNeed = S => S.home < HOMES.length - 1 ? Math.round(HOMES[S.home].cap * .7) : 0;
+const refInc = h => SKILLS.reduce((a, s) => a + (s.home <= h ? raw(s, Math.min(230, Math.round(HOMES[h].cap * .8))) : 0), 0) * 2 ** h * (1 + .5 * h);
+export const homeCost = S => S.home < HOMES.length - 1 ? refInc(S.home) * HOMES[S.home].t : refInc(9) * 5 * D * 12 ** S.top;
+export const needOk = S => S.home >= 9 || SKILLS.every(s => !open(S, s) || S.lv[s.id] >= homeNeed(S));
+export function move(S) {
+  const c = homeCost(S); if (S.money < c || !needOk(S)) return false;
+  S.money -= c; if (S.home < 9) S.home++; else S.top++; S.gems += 30 + 10 * S.home; S.en = Math.max(S.en, enMax(S)); return true;
+}
+export const habCost = (S, id) => Math.round(HB[id].c * HB[id].g ** hb(S, id));
+export function buyHab(S, id) { const c = habCost(S, id); if (S.gems < c || hb(S, id) >= HB[id].max) return false; S.gems -= c; S.hab[id] = hb(S, id) + 1; S.st.hab++; return true }
+
+// свой фонд: отдельная касса, отделы и инвесткомитет. Уровень фонда поднимает весь личный доход
+const FG = 1.19;
+export const FUND_AT = 40, FEV_T = 2 * H, FEV_MAX = 3;
+export const DEPS = [
+  { n: 'Трейдеры', d: 'Торгуют портфель', ic: 'chart', c: 10, i: .5, col: '#12a876' }, { n: 'Аналитики', d: 'Ищут идеи', ic: 'search', c: 200, i: 4, col: '#3d8bfd' },
+  { n: 'Риск-менеджмент', d: 'Держит просадку', ic: 'shield', c: 5000, i: 45, col: '#ff6b4a' }, { n: 'Продажи', d: 'Приводят клиентов', ic: 'mega', c: 1.3e5, i: 550, col: '#e0499a' }, { n: 'Алгоритмы', d: 'Торгуют без сна', ic: 'cpu', c: 4e6, i: 8000, col: '#6c63d9' }
+];
+export const fundCan = S => !S.fund && S.lv.trade >= FUND_AT;
+export const fundPrice = S => income(S) * 300;
+export function fundOpen(S, n) { const c = fundPrice(S); if (!fundCan(S) || S.money < c) return false; S.money -= c; S.fund = { n, m: 15, lv: [1, 0, 0, 0, 0], ev: 1, evT: 0, i: 0, ok: 0, all: 0, top: 1 }; S.gems += 20; return true }
+export const fundLv = S => S.fund ? 1 + Math.floor(S.fund.lv.reduce((a, b) => a + b, 0) / 10) : 0;
+export const fundMul = S => 1 + .03 * fundLv(S);
+export const depInc = (S, i, l = S.fund.lv[i]) => raw(DEPS[i], l);
+export const fundInc = S => DEPS.reduce((a, _, i) => a + depInc(S, i), 0) * (1 + .1 * (fundLv(S) - 1));
+export const depCost = (S, i, n = 1) => DEPS[i].c * FG ** S.fund.lv[i] * (FG ** n - 1) / (FG - 1);
+export const depMax = (S, i) => Math.max(0, Math.floor(Math.log(S.fund.m * (FG - 1) / (DEPS[i].c * FG ** S.fund.lv[i]) + 1) / Math.log(FG) + 1e-9));
+export function depBuy(S, i, n) { const c = depCost(S, i, n), F = S.fund; if (n < 1 || F.m < c) return 0; const k = marks(F.lv[i]); F.m -= c; F.lv[i] += n; S.st.fb += n; const up = Math.max(0, fundLv(S) - F.top); F.top += up; S.gems += up * 4; return { n, up, mark: marks(F.lv[i]) > k } }
+function fundEv(S, dt) { const F = S.fund; if (F.ev >= FEV_MAX) { F.evT = 0; return } F.evT += dt; while (F.evT >= FEV_T && F.ev < FEV_MAX) { F.evT -= FEV_T; F.ev++ } }
+function fundTick(S, dt) { S.fund.m += fundInc(S) * dt; fundEv(S, dt) }
+// новость, варианты (первый верный), почему
+export const NEWS = [
+  ['Инфляция вышла заметно ниже прогноза, рынок ждёт скорого снижения ставки.', ['Длинные облигации', 'Доллар', 'Кэш'], 'Ждут снижения ставки: доходности падают, а цены длинных облигаций растут сильнее всего.'],
+  ['Инфляция выше прогноза, ЦБ намекает на повышение ставки.', ['Доллар', 'Длинные облигации', 'Акции роста'], 'Высокая ставка тянет деньги в доллар и давит на длинные облигации и дорогие акции роста.'],
+  ['Реальные доходности падают, доллар слабеет.', ['Золото', 'Доллар', 'Кэш'], 'Золото не платит процент, поэтому любит низкие реальные ставки и слабый доллар.'],
+  ['ОПЕК+ неожиданно сокращает добычу нефти.', ['Нефтяные компании', 'Авиакомпании', 'Длинные облигации'], 'Нефти меньше, цена выше: выигрывают добытчики. Авиакомпании платят больше за топливо, а инфляция бьёт по облигациям.'],
+  ['Индексы PMI второй месяц ниже 50, растёт безработица.', ['Длинные облигации', 'Банки', 'Промышленные металлы'], 'Экономика сжимается: деньги идут в госбумаги, а циклические банки и металлы страдают.'],
+  ['PMI резко вырос, заказы идут вверх, инфляция спокойная.', ['Циклические акции', 'Золото', 'Кэш'], 'Рост без инфляции лучше всего для циклических компаний: их прибыль растёт первой.'],
+  ['Крупный банк на грани, кредитные спреды резко расширились.', ['Короткие госбумаги', 'Мусорные облигации', 'Акции банков'], 'В кредитный стресс уходят в самое надёжное и ликвидное. Рисковый долг и банки продают первыми.'],
+  ['VIX взлетел с 14 до 38, на рынке паника.', ['Сократить позиции', 'Удвоить плечо', 'Продать страховку'], 'При высокой волатильности тот же размер позиции несёт больший риск. Сначала режут объём, потом ищут вход.'],
+  ['Китай объявил большую программу строительства.', ['Промышленные металлы', 'Доллар', 'Длинные облигации'], 'Китай потребляет около половины мировой меди: стройка поднимает спрос на металлы и сырьевые валюты.'],
+  ['ЦБ Японии неожиданно поднял ставку, иена резко растёт.', ['Сократить риск', 'Занять в иене', 'Акции с плечом'], 'Дешёвую иену занимали под покупку активов. Когда она дорожает, эти сделки закрывают и продают всё подряд.'],
+  ['Кривая доходности была инвертирована и быстро выравнивается: короткие ставки падают.', ['Короткие и средние облигации', 'Циклические акции', 'Мусорные облигации'], 'Короткие ставки падают, когда рынок ждёт спада и смягчения. Растут бумаги короткого и среднего срока.'],
+  ['ФРС снова покупает облигации, ликвидности всё больше.', ['Акции роста', 'Доллар', 'Кэш'], 'Больше ликвидности и ниже ставки: дорожают рисковые активы, особенно акции роста, а доллар слабеет.'],
+  ['Отчёт по рынку труда намного сильнее прогноза, ставку снижать не спешат.', ['Доллар', 'Золото', 'Длинные облигации'], 'Сильный рынок труда отодвигает снижение ставки: доходности и доллар вверх, золото и облигации вниз.'],
+  ['Дефицит бюджета растёт, аукцион длинных госбумаг прошёл слабо.', ['Короткие бумаги', 'Длинные облигации', 'Акции роста'], 'Инвесторы требуют премию за срок, поэтому длинные доходности растут. Короткий срок страдает меньше.']
+];
+export function fundVote(S, ok) { const F = S.fund; if (F.ev < 1) return null; F.ev--; F.i++; F.all++; S.st.fev++; if (ok) F.ok++; const m = Math.max(10, fundInc(S) * (ok ? 3600 : 600)), g = ok ? 4 : 1; F.m += m; S.gems += g; return { m, g } }
+
+// награды
+export const pay = (S, sec) => Math.max(5, income(S) * sec);
+export function session(S, id) { if (S.en < 1) return null; S.en--; S.st.ses++; day(S, 'ses', 1); const m = pay(S, 45) * sesMul(S); S.money += m; return { m } }
+export function gameEnd(S, k, score) {
+  S.st.game++; day(S, 'game', 1); if (score >= 1) S.st.perf++;
+  const m = pay(S, 30 + 330 * score) * sesMul(S), g = score >= 1 ? 4 : score >= .6 ? 2 : score > 0 ? 1 : 0; S.money += m; S.gems += g; return { m, g };
+}
+
+// задания: первые идут по порядку и учат играть, дальше собираются под текущий уровень
+const INTRO = [
+  { k: 'lvl', s: 'body', n: 5, r: 5 }, { k: 'ses', n: 1, r: 5 }, { k: 'lvl', s: 'mind', n: 1, r: 5 }, { k: 'game', n: 1, r: 8 }, { k: 'hab', n: 1, r: 8 },
+  { k: 'lvl', s: 'body', n: 10, r: 8 }, { k: 'lvl', s: 'trade', n: 1, r: 8 }, { k: 'deal', n: 1, r: 10 }, { k: 'lvl', s: 'mind', n: 10, r: 8 }, { k: 'home', n: 1, r: 15 }
+];
+const CNT = ['ses', 'game', 'buy', 'idea', 'hab', 'deal', 'perf', 'fb', 'fev'];
+export function qNow(S, q) { return q.k === 'lvl' ? S.lv[q.s] : q.k === 'home' ? S.home + S.top : S.st[q.k] - q.b }
+export function qText(q) {
+  return { lvl: () => q.n === 1 ? `Открой навык «${SK[q.s].n}»` : `«${SK[q.s].n}» до ${q.n} уровня`, home: () => 'Переезд в место получше', ses: () => `Проведи занятия: ${q.n}`, game: () => `Сыграй в мини-игры: ${q.n}`, buy: () => `Подними уровни навыков: ${q.n}`, idea: () => `Поймай идеи в комнате: ${q.n}`, hab: () => `Улучши привычки: ${q.n}`, deal: () => `Разбери графики в «Сделке»: ${q.n}`, fb: () => `Прокачай отделы фонда: ${q.n}`, fev: () => `Проведи инвесткомитеты: ${q.n}`, perf: () => `Пройди мини-игру без ошибок: ${q.n}` }[q.k]();
+}
+export function fillQ(S, rnd = Math.random) {
+  while (S.q.length < 3) {
+    let q;
+    if (S.qn < INTRO.length) q = { ...INTRO[S.qn] };
+    else {
+      const used = S.q.map(x => x.k + (x.s || '')), top = cap(S), pool = [];
+      for (const s of SKILLS) if (open(S, s) && S.lv[s.id] < top && !used.includes('lvl' + s.id)) { const l = S.lv[s.id]; pool.push({ k: 'lvl', s: s.id, n: l ? Math.min(top, (Math.floor(l / 5) + 1 + (rnd() < .4)) * 5) : 1, r: 8 + Math.floor(l / 20) }) }
+      for (const [k, a, b, r] of [['ses', 5, 10, 7], ['game', 2, 4, 9], ['buy', 15, 40, 7], ['idea', 2, 4, 6], ['deal', 1, 3, 9], ['hab', 1, 2, 9], ['perf', 1, 1, 12], ...(S.fund ? [['fb', 5, 15, 9], ['fev', 1, 2, 10]] : [])]) if (!used.includes(k)) pool.push({ k, n: a + Math.floor(rnd() * (b - a + 1)), r });
+      if (S.q.some(x => x.k === 'lvl') && rnd() < .6) { const c = pool.filter(p => p.k !== 'lvl'); q = c[Math.floor(rnd() * c.length)] } else q = pool[Math.floor(rnd() * pool.length)];
+    }
+    if (CNT.includes(q.k)) q.b = S.st[q.k];
+    S.qn++; S.q.push(q);
+  }
+}
+export function claimQ(S, i) { const q = S.q[i]; if (!q || qNow(S, q) < q.n) return 0; S.q.splice(i, 1); S.gems += q.r; fillQ(S); return q.r }
+
+export const dkey = d => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+export const DAILY = [{ k: 'ses', n: 5, t: 'Проведи 5 занятий', r: 6 }, { k: 'game', n: 3, t: 'Сыграй 3 мини-игры', r: 8 }, { k: 'buy', n: 20, t: 'Подними 20 уровней', r: 6 }, { k: 'idea', n: 3, t: 'Поймай 3 идеи', r: 5 }];
+export const LOGIN = [10, 12, 15, 18, 22, 26, 50];
+export function newDay(S, date) {
+  const k = dkey(date); if (S.day && S.day.k >= k) return false;
+  const y = new Date(date); y.setDate(y.getDate() - 1);
+  S.streak = S.day && S.day.k === dkey(y) ? S.streak + 1 : 1;
+  S.day = { k, c: {}, got: [], login: false, chest: false }; return true;
+}
+function day(S, k, n) { if (S.day) S.day.c[k] = (S.day.c[k] || 0) + n }
+export function idea(S, rnd = Math.random) { S.st.idea++; day(S, 'idea', 1); if (rnd() < .3) { S.gems += 2; return { g: 2 } } const m = pay(S, 60); S.money += m; return { m } }
+export function claimDay(S, i) { const d = DAILY[i]; if (S.day.got.includes(i) || (S.day.c[d.k] || 0) < d.n) return 0; S.day.got.push(i); S.gems += d.r; return d.r }
+export function claimLogin(S) { if (S.day.login) return 0; S.day.login = true; const g = LOGIN[(S.streak - 1) % 7]; S.gems += g; return g }
+export function claimChest(S) { if (S.day.chest || S.day.got.length < DAILY.length) return 0; S.day.chest = true; S.gems += 25; return 25 }
+export const REAL_R = 5, REAL_MAX = 5;
+export function doReal(S, i, date) {
+  const r = S.real[i], k = dkey(date); if (!r || r.last === k || S.real.filter(x => x.last === k).length >= REAL_MAX) return 0;
+  const y = new Date(date); y.setDate(y.getDate() - 1); r.s = r.last === dkey(y) ? r.s + 1 : 1; r.last = k; r.c = (r.c || 0) + 1; S.st.real++;
+  const g = REAL_R + (r.s % 7 === 0 ? 10 : 0); S.gems += g; S.en += 2; return g;
+}
+
+const SUF = ['', 'К', 'М', 'Млрд', 'Трлн', 'Квдр', 'Квнт', 'Скст', 'Сптл', 'Октл', 'Ннлн', 'Дцлн', 'Ундц', 'Дуод', 'Трдц'];
+export function fmt(x) {
+  if (!(x > 0)) return '0'; if (x < 1000) return x < 10 ? String(Math.floor(x * 10) / 10).replace('.', ',') : String(Math.floor(x));
+  const e = Math.floor(Math.log10(x) / 3 + 1e-12); if (e >= SUF.length) return x.toExponential(2).replace('.', ',').replace('e+', 'e');
+  const v = x / 1000 ** e; return (v < 100 ? Math.floor(v * (v < 10 ? 100 : 10)) / (v < 10 ? 100 : 10) : Math.floor(v)).toString().replace('.', ',') + ' ' + SUF[e];
+}
+export const dur = s => { s = Math.ceil(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return h >= 48 ? `${Math.floor(h / 24)} дн ${h % 24} ч` : h ? `${h} ч ${m} мин` : m ? `${m} мин ${s % 60} с` : `${s} с` };
