@@ -43,8 +43,16 @@ export const WEAR = [
   ['flip', 'Ласты', 'feet', 40, 3], ['bread', 'Тапки из батонов', 'feet', 85, 4],
   ['mitt', 'Клешни краба', 'hand', 120, 5], ['diam', 'Алмазные руки', 'hand', 400, 9],
   ['wing', 'Куриные крылья', 'back', 90, 4], ['shell', 'Дом улитки', 'back', 150, 5], ['jet', 'Ракета из огнетушителей', 'back', 220, 6], ['ufo', 'Личное НЛО', 'back', 500, 10]
-].map(([id, n, s, c, b], i) => ({ id, n, s, c, b, i }));
-export const SLOTS = { head: 'На голову', face: 'На лицо', body: 'На тело', feet: 'На ноги', hand: 'На руки', back: 'На спину' };
+  ,['bhood', 'Худи на три размера больше', 'top', 90, 4, 'b'], ['bpuff', 'Дутик-кокон', 'top', 240, 7, 'b'], ['bjean', 'Джинсы шире двери', 'pant', 120, 4, 'b'], ['bsock', 'Кроссовки-носки', 'feet', 140, 5, 'b'], ['bbrick', 'Кирпичи на тройной подошве', 'feet', 260, 7, 'b'], ['bmask', 'Очки-щит', 'face', 110, 4, 'b'], ['bbag', 'Пакет за две зарплаты', 'hand', 180, 6, 'b'],
+  ['rcoat', 'Пальто до пола', 'top', 320, 8, 'r'], ['rtee', 'Футболка-простыня', 'top', 100, 4, 'r'], ['rpant', 'Штаны с мотнёй', 'pant', 160, 5, 'r'], ['rgeo', 'Высокие с языком наружу', 'feet', 280, 7, 'r'], ['rplat', 'Платформы на прозрачном каблуке', 'feet', 450, 9, 'r'], ['rcowl', 'Капюшон монаха', 'head', 150, 5, 'r'],
+  ['sjack', 'Куртка с патчем', 'top', 300, 8, 's'], ['sknit', 'Свитер с патчем', 'top', 150, 5, 's'], ['scargo', 'Карго с карманом для кармана', 'pant', 130, 5, 's'], ['sboot', 'Треккинговые', 'feet', 110, 4, 's'], ['sbean', 'Бини по самые брови', 'head', 70, 3, 's'], ['scross', 'Сумка через плечо', 'back', 120, 4, 's']
+].map(([id, n, s, c, b, br = ''], i) => ({ id, n, s, c, b, br, i }));
+// свои бренды с узнаваемым настроением: свёрнутый объём, мрачная драпировка, техничные куртки
+export const BRANDS = { b: { n: 'БАЛЕНСА', d: 'Всё огромное, даже ценник', set: 15 }, r: { n: 'РИК ОВЕН', d: 'Чёрное, длинное, драматичное', set: 15 }, s: { n: 'СТОНИК', d: 'Патч на рукаве, руки в карманах', set: 15 } };
+export const brandHas = (S, b) => WEAR.filter(w => w.br === b && S.wo.includes(w.id)).length;
+export const brandAll = b => WEAR.filter(w => w.br === b).length;
+const setPct = S => Object.keys(BRANDS).reduce((a, b) => a + (brandHas(S, b) === brandAll(b) ? BRANDS[b].set : 0), 0);
+export const SLOTS = { top: 'Верх', pant: 'Низ', head: 'На голову', face: 'На лицо', body: 'Костюм целиком', feet: 'На ноги', hand: 'На руки', back: 'На спину' };
 export const saleId = k => WEAR[(k * 7 + Math.floor(k / 100) * 3) % WEAR.length].id;
 export const wearCost = (S, w) => S.day && saleId(S.day.k) === w.id ? Math.ceil(w.c * .6) : w.c;
 export function wearBuy(S, id) { const w = WEAR.find(x => x.id === id), c = wearCost(S, w); if (S.wo.includes(id) || S.gems < c) return false; S.gems -= c; S.wo.push(id); S.wear[w.s] = id; return true }
@@ -53,8 +61,8 @@ export const RANKS = [[1, 'Новичок'], [8, 'В процессе'], [20, '�
 export const fresh = () => ({
   v: 1, name: '', look: { g: 0, skin: 1, hair: 0, hc: 0 }, money: 12, gems: 0, en: 10, enT: 0, home: 0, top: 0,
   lv: Object.fromEntries(SKILLS.map((s, i) => [s.id, i ? 0 : 1])), hab: {}, own: [0], fit: 0, wo: [], wear: {}, boostTo: 0, boostCd: 0,
-  st: { ses: 0, buy: 0, game: 0, perf: 0, idea: 0, deal: 0, dealOk: 0, hab: 0, real: 0, fb: 0, fev: 0, biz: 0 }, q: [], qn: 0, day: null, streak: 0, clv: 1,
-  real: [], fund: null, car: -1, cars: [], biz: {}, ch: 0, hearts: 0, love: 0, last: 0, snd: true, born: 0
+  st: { ses: 0, buy: 0, game: 0, perf: 0, idea: 0, deal: 0, dealOk: 0, hab: 0, real: 0, fb: 0, fev: 0, biz: 0, duel: 0, race: 0, show: 0 }, q: [], qn: 0, day: null, streak: 0, clv: 1,
+  real: [], fund: null, car: -1, cars: [], paint: {}, twin: 0, race: 0, show: 0, showK: 0, refK: 0, refN: 0, biz: {}, ch: 0, hearts: 0, love: 0, last: 0, snd: true, born: 0
 });
 export const marks = l => { let k = 0; for (const m of MARKS) if (l >= m) k++; return k + (l > 200 ? Math.floor((l - 200) / 25) : 0) };
 export const nextMark = l => MARKS.find(m => m > l) ?? 200 + (Math.floor((l - 200) / 25) + 1) * 25;
@@ -66,7 +74,7 @@ export const open = (S, s) => S.home >= s.home;
 const hb = (S, id) => S.hab[id] || 0;
 export const raw = (s, l) => s.i * l * 2 ** marks(l);
 export const homeMul = S => 2 ** S.home * 2.5 ** S.top;
-export const fitMul = S => 1 + (S.own.reduce((a, i) => a + FITS[i].b, 0) + WEAR.reduce((a, w) => a + (S.wo.includes(w.id) ? w.b : 0), 0)) / 100;
+export const fitMul = S => (1 + (S.own.reduce((a, i) => a + FITS[i].b, 0) + WEAR.reduce((a, w) => a + (S.wo.includes(w.id) ? w.b : 0), 0) + setPct(S)) / 100) * (1 + .02 * S.twin);
 export const skillInc = (S, id, l = S.lv[id]) => raw(SK[id], l) * homeMul(S) * (1 + .5 * hb(S, 'h_' + id)) * (1 + .1 * hb(S, 'all')) * fitMul(S) * fundMul(S) * cityMul(S) * (1 + .01 * S.hearts) * (1 + .01 * (clv(S) - 1));
 export const income = S => SKILLS.reduce((a, s) => a + (S.lv[s.id] ? skillInc(S, s.id) : 0), 0);
 export const boosted = (S, now) => S.boostTo > now ? 2 : 1;
@@ -154,7 +162,7 @@ export const CITIES = [
   { n: 'Побережье', hs: [7, 7, 8, 8, 8], cars: [15, 16, 17], biz: [['Пляжный бар', 'Маркус', 'shop', 'Музыка до рассвета, соседи до суда.'], ['Яхт-клуб', 'капитан Белла', 'port', 'Все яхты на ходу. Кроме той, что под водой.'], ['Отель', 'мадам Роза', 'mall', 'Номер 13 не сдавай. Там живу я.'], ['Аквапарк', 'Лука', 'stad', 'Горки быстрые, страховка обязательная.'], ['Порт', 'Градов', 'port', 'Честная цена. Впервые в жизни.']] },
   { n: 'Архипелаг', hs: [9, 9, 9, 9, 9], cars: [18, 19], biz: [['Киностудия', 'режиссёр Дюпон', 'hall', 'Главную роль сыграет твой кот. Это в договоре.'], ['Авиакомпания', 'Амелия', 'glass', 'Пять самолётов и один дирижабль для души.'], ['Жемчужная ферма', 'старик Тао', 'dome', 'Жемчуг растёт медленно. Как и всё хорошее.'], ['Космодром', 'профессор Ким', 'rocket', 'До Луны далеко, до прибыли ближе.'], ['Биржа', 'совет директоров', 'tower', 'Вы начинали с двух гантелей? Невероятно.']] }
 ];
-export const CARS = ['Копейка 1983 года', 'Бабушкин седан', 'Хэтчбек после ДТП', 'Пикап с арбузами', 'Городской хэтчбек', 'Семейный универсал', 'Кроссовер в кредит', 'Купе мечты', 'Бизнес-седан', 'Электрокар', 'Чёрный куб', 'Лимузин', 'Розовый кабриолет', 'Багги', 'Красный спорткар', 'Ретро-купе', 'Гиперкар', 'Золотой куб', 'Гоночный болид', 'Платиновый монстр-трак'];
+export const CARS = ['LADA 2101', 'ГАЗ-24 «Волга»', 'Daewoo Matiz', 'Toyota Hilux', 'Volkswagen Golf GTI', 'Volvo V60', 'Toyota Land Cruiser', 'BMW M4', 'Mercedes-Benz S 600', 'Tesla Model S', 'Mercedes-AMG G 63', 'Maybach Pullman', 'Porsche 911 Cabriolet', 'Jeep Wrangler', 'Ferrari F8', 'Mercedes 300 SL', 'Lamborghini Aventador', 'Rolls-Royce Cullinan', 'Bugatti Chiron', 'Tesla Cybertruck'];
 export const cityOf = h => CITIES.reduce((a, c, i) => c.hs[0] <= h ? i : a, 0);
 export const cityOpen = (S, i) => S.home >= CITIES[i].hs[0];
 export const bizLv = (S, c, j) => S.biz[c + '-' + j] || 0;
@@ -175,6 +183,32 @@ export const chLack = S => { const c = STORY[S.ch]; if (!c) return null; const n
 export const chReady = S => S.ch < STORY.length && !chLack(S).length;
 export function chDone(S, k) { const c = STORY[S.ch]; if (!chReady(S) || S.gems < (c.cost || 0)) return false; S.gems += c.g - (c.cost || 0); S.hearts += c.pick[k][1]; if (c.love) S.love = c.love; S.ch++; return true }
 
+// энергия и ускорения за кристаллы: первые заправки за день дешёвые, дальше цена растёт
+const refN = S => S.day && S.refK === S.day.k ? S.refN : 0;
+export const enCost = S => Math.min(60, 10 + 5 * refN(S));
+export function enBuy(S) { const c = enCost(S), n = refN(S); if (S.gems < c) return 0; S.gems -= c; S.en += 10; S.refK = S.day?.k || 0; S.refN = n + 1; return 10 }
+export const GEMS = [{ id: 'w2', t: 'Рывок на 2 часа', c: 40, h: 2 }, { id: 'w8', t: 'Рывок на 8 часов', c: 120, h: 8 }, { id: 'w24', t: 'Рывок на сутки', c: 280, h: 24 }, { id: 'x2', t: 'Доход ×2 на час', c: 30 }, { id: 'ev', t: 'Срочный инвесткомитет', c: 12 }];
+export function gemBuy(S, id, now) { const g = GEMS.find(x => x.id === id); if (S.gems < g.c || (id === 'ev' && (!S.fund || S.fund.ev > 2))) return null; S.gems -= g.c; if (g.h) { const m = income(S) * g.h * H; S.money += m; if (S.fund) S.fund.m += fundInc(S) * g.h * H; return { m } } if (id === 'x2') S.boostTo = Math.max(now, S.boostTo) + H; else S.fund.ev++; return {} }
+// двойник: тот, кто забил. Уровень двойника открывается вместе с уровнем героя
+export const TWIN = ['Начну с понедельника', 'Ещё пять минуточек', 'Последняя серия', 'Завтра точно', 'Мне и так нормально', 'Это всё гены', 'Рынок против меня', 'Потом отыграюсь', 'Нет времени', 'Все так живут', 'Я просто устал', 'Почти собрался'];
+export const twinNeed = n => 4 + n * 9 + Math.max(0, n - 20) * 3;
+export const twinCan = S => clv(S) >= twinNeed(S.twin);
+export const twinHits = S => Math.max(3, 6 - Math.floor((clv(S) - twinNeed(S.twin)) / 12));
+export function twinEnd(S, win) { S.st.duel++; if (!win) { S.gems += 1; return { g: 1 } } S.twin++; const g = 10 + Math.min(25, S.twin); S.gems += g; return { g } }
+// гонки: соперники по порядку, решают машина и чувство момента
+export const RIVALS = [['Сосед Вадик', 0], ['Таксист Рустам', 1], ['Бариста Валера', 2], ['Арбузный барон', 3], ['Толик Банка', 4], ['Доставщик Лёва', 5], ['Прораб Захар', 6], ['Ночной Костик', 7], ['Шофёр Градова', 8], ['Блогер Макс', 9], ['Охрана Градова', 10], ['Ди-джей Пони', 12], ['Лыжник Ханс', 13], ['Итальянец Лука', 14], ['Коллекционер', 15], ['Принц', 16], ['Градов лично', 17], ['Профессор Ким', 18], ['Человек из будущего', 19]];
+export const carPow = i => 40 + 60 * Math.min(1, carHp[i] / 1000) + (12 - Math.min(12, carS[i])) * 5;
+const carHp = [64, 95, 51, 150, 245, 250, 415, 510, 612, 1020, 585, 630, 480, 285, 720, 215, 770, 600, 1500, 845], carS = [20, 19, 17, 12, 6.3, 6.9, 6.7, 3.9, 4.5, 2.1, 4.5, 6.5, 3.5, 7.6, 2.9, 8.8, 2.8, 5.2, 2.4, 2.7];
+export const rival = S => RIVALS[S.race % RIVALS.length];
+export function raceEnd(S, win) { S.st.race++; day(S, 'game', 1); const m = pay(S, win ? 240 : 60); S.money += m; let g = 1; if (win) { g = 6 + Math.min(14, S.race); S.race++ } S.gems += g; return { g, m } }
+// показ: у каждого судьи своё желание, раз в день
+const WISH = [['br', 'b'], ['br', 'r'], ['br', 's'], ['slot', 'head'], ['slot', 'back'], ['slot', 'face'], ['slot', 'hand'], ['mad', 2], ['n', 4], ['rich', 500]];
+export const wishes = S => { const k = S.day?.k || 1, a = WISH[k % 3], b = WISH[3 + k % 4], c = WISH[7 + Math.floor(k / 4) % 3]; return [['L', a], ['P', b], ['G', c]] };
+export const wishText = ([k, v]) => ({ br: () => `Хочу видеть ${BRANDS[v].n}. Чем больше вещей, тем лучше`, slot: () => ({ head: 'Без головного убора человек простудится', back: 'На спине должно что-то быть. Рюкзак, крылья, хоть дом', face: 'Лицо надо чем-то украсить', hand: 'Пустые руки у серьёзных людей не бывают' })[v], mad: () => 'Удиви меня. Нужны хотя бы две вещи из отдела бреда', n: () => 'Образ должен быть полным: хотя бы четыре вещи', rich: () => 'Сколько всё это стоит? Меньше 500 кристаллов не смотрю' })[k]();
+export function wishScore(S, [k, v]) { const it = Object.values(S.wear).map(i => WEAR.find(w => w.id === i)).filter(Boolean), f = { br: () => it.filter(w => w.br === v).length / 3, slot: () => it.some(w => w.s === v) ? 1 : 0, mad: () => it.filter(w => !w.br).length / v, n: () => it.length / v, rich: () => it.reduce((a, w) => a + w.c, 0) / v }[k](); return Math.round(3 + 7 * Math.min(1, f)) }
+export const showCan = S => S.day && S.showK !== S.day.k;
+export function showEnd(S) { const p = wishes(S).map(w => wishScore(S, w[1])), t = p.reduce((a, b) => a + b, 0), g = Math.round(t * .8) + (t >= 30 ? 10 : 0); S.showK = S.day.k; S.st.show++; S.gems += g; S.show = Math.max(S.show, t); return { p, t, g } }
+
 // награды
 export const pay = (S, sec) => Math.max(5, income(S) * sec);
 export function session(S, id) { if (S.en < 1) return null; S.en--; S.st.ses++; day(S, 'ses', 1); const m = pay(S, 45) * sesMul(S); S.money += m; return { m } }
@@ -188,10 +222,10 @@ const INTRO = [
   { k: 'lvl', s: 'body', n: 5, r: 5 }, { k: 'ses', n: 1, r: 5 }, { k: 'lvl', s: 'mind', n: 1, r: 5 }, { k: 'game', n: 1, r: 8 }, { k: 'hab', n: 1, r: 8 },
   { k: 'lvl', s: 'body', n: 10, r: 8 }, { k: 'lvl', s: 'trade', n: 1, r: 8 }, { k: 'deal', n: 1, r: 10 }, { k: 'lvl', s: 'mind', n: 10, r: 8 }, { k: 'home', n: 1, r: 15 }
 ];
-const CNT = ['ses', 'game', 'buy', 'idea', 'hab', 'deal', 'perf', 'fb', 'fev', 'biz'];
+const CNT = ['ses', 'game', 'buy', 'idea', 'hab', 'deal', 'perf', 'fb', 'fev', 'biz', 'duel', 'race', 'show'];
 export function qNow(S, q) { return q.k === 'lvl' ? S.lv[q.s] : q.k === 'home' ? S.home + S.top : S.st[q.k] - q.b }
 export function qText(q) {
-  return { lvl: () => q.n === 1 ? `Открой навык «${SK[q.s].n}»` : `«${SK[q.s].n}» до ${q.n} уровня`, home: () => 'Переезд в место получше', ses: () => `Проведи занятия: ${q.n}`, game: () => `Сыграй в мини-игры: ${q.n}`, buy: () => `Подними уровни навыков: ${q.n}`, idea: () => `Поймай идеи в комнате: ${q.n}`, hab: () => `Улучши привычки: ${q.n}`, deal: () => `Разбери графики в «Сделке»: ${q.n}`, biz: () => `Купи или расширь бизнес на карте: ${q.n}`, fb: () => `Прокачай отделы фонда: ${q.n}`, fev: () => `Проведи инвесткомитеты: ${q.n}`, perf: () => `Пройди мини-игру без ошибок: ${q.n}` }[q.k]();
+  return { lvl: () => q.n === 1 ? `Открой навык «${SK[q.s].n}»` : `«${SK[q.s].n}» до ${q.n} уровня`, home: () => 'Переезд в место получше', ses: () => `Проведи занятия: ${q.n}`, game: () => `Сыграй в мини-игры: ${q.n}`, buy: () => `Подними уровни навыков: ${q.n}`, idea: () => `Поймай идеи в комнате: ${q.n}`, hab: () => `Улучши привычки: ${q.n}`, deal: () => `Разбери графики в «Сделке»: ${q.n}`, duel: () => `Выйди против двойника: ${q.n}`, race: () => `Проедь гонку: ${q.n}`, show: () => `Сходи на показ: ${q.n}`, biz: () => `Купи или расширь бизнес на карте: ${q.n}`, fb: () => `Прокачай отделы фонда: ${q.n}`, fev: () => `Проведи инвесткомитеты: ${q.n}`, perf: () => `Пройди мини-игру без ошибок: ${q.n}` }[q.k]();
 }
 export function fillQ(S, rnd = Math.random) {
   while (S.q.length < 3) {
@@ -200,7 +234,7 @@ export function fillQ(S, rnd = Math.random) {
     else {
       const used = S.q.map(x => x.k + (x.s || '')), top = cap(S), pool = [];
       for (const s of SKILLS) if (open(S, s) && S.lv[s.id] < top && !used.includes('lvl' + s.id)) { const l = S.lv[s.id]; pool.push({ k: 'lvl', s: s.id, n: l ? Math.min(top, (Math.floor(l / 5) + 1 + (rnd() < .4)) * 5) : 1, r: 8 + Math.floor(l / 20) }) }
-      for (const [k, a, b, r] of [['ses', 5, 10, 7], ['game', 2, 4, 9], ['buy', 15, 40, 7], ['idea', 2, 4, 6], ['deal', 1, 3, 9], ['hab', 1, 2, 9], ['perf', 1, 1, 12], ...(CITIES.some((c, i) => cityOpen(S, i) && c.biz.some((_, j) => bizLv(S, i, j) < 3)) ? [['biz', 1, 2, 12]] : []), ...(S.fund ? [['fb', 5, 15, 9], ['fev', 1, 2, 10]] : [])]) if (!used.includes(k)) pool.push({ k, n: a + Math.floor(rnd() * (b - a + 1)), r });
+      for (const [k, a, b, r] of [['ses', 5, 10, 7], ['game', 2, 4, 9], ['buy', 15, 40, 7], ['idea', 2, 4, 6], ['deal', 1, 3, 9], ['hab', 1, 2, 9], ['perf', 1, 1, 12], ...(twinCan(S) ? [['duel', 1, 1, 10]] : []), ...(S.cars.length ? [['race', 1, 2, 10]] : []), ...(CITIES.some((c, i) => cityOpen(S, i) && c.biz.some((_, j) => bizLv(S, i, j) < 3)) ? [['biz', 1, 2, 12]] : []), ...(S.fund ? [['fb', 5, 15, 9], ['fev', 1, 2, 10]] : [])]) if (!used.includes(k)) pool.push({ k, n: a + Math.floor(rnd() * (b - a + 1)), r });
       if (S.q.some(x => x.k === 'lvl') && rnd() < .6) { const c = pool.filter(p => p.k !== 'lvl'); q = c[Math.floor(rnd() * c.length)] } else q = pool[Math.floor(rnd() * pool.length)];
     }
     if (CNT.includes(q.k)) q.b = S.st[q.k];
